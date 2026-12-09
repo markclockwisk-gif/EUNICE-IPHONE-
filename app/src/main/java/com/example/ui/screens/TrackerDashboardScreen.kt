@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
@@ -45,7 +43,6 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -64,9 +61,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.OwnerPrivacyProfile
 import com.example.ui.components.AppleFindMyConnectionCard
+import com.example.ui.components.DeleteProfileConfirmDialog
 import com.example.ui.components.DeviceSpecificationsCard
 import com.example.ui.components.DeviceSummaryCard
+import com.example.ui.components.EditOwnerProfileDialog
+import com.example.ui.components.ImportAuthorizedIphoneDialog
+import com.example.ui.components.OwnerAuthDialog
+import com.example.ui.components.PersonalProfileCard
 import com.example.ui.components.PhilippinesMapCard
 import com.example.ui.components.SecurityCommitmentsCard
 import com.example.ui.components.SecurityInfoDialog
@@ -74,8 +77,6 @@ import com.example.ui.state.AppDestination
 import com.example.ui.state.DeviceTrackerUiState
 import com.example.ui.theme.EmeraldBright
 import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.NavyBorder
 import com.example.ui.theme.NavyDeep
 import com.example.ui.theme.NavySurface
 import com.example.ui.theme.TextMuted
@@ -89,9 +90,24 @@ fun EuniceFindDeviceApp(
     uiState: DeviceTrackerUiState,
     onSelectDestination: (AppDestination) -> Unit,
     onRefreshLocation: () -> Unit,
+    onOpenImportIphoneDialog: () -> Unit,
+    onDismissImportIphoneDialog: () -> Unit,
+    onSaveAuthorizedIphoneLocation: (String, String, String) -> Unit,
+    onClearAuthorizedIphoneLocation: () -> Unit,
+    onOpenOwnerAuthDialog: () -> Unit,
+    onDismissOwnerAuthDialog: () -> Unit,
+    onSetupOwnerPasscode: (String, String) -> Unit,
+    onUnlockOwnerMode: (String) -> Unit,
+    onLockToViewerMode: () -> Unit,
+    onOpenEditProfileDialog: () -> Unit,
+    onDismissEditProfileDialog: () -> Unit,
+    onSaveOwnerProfile: (OwnerPrivacyProfile) -> Unit,
+    onRequestDeleteProfile: () -> Unit,
+    onDismissDeleteProfileDialog: () -> Unit,
+    onConfirmDeleteProfile: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
-    onCenterSearchArea: () -> Unit,
+    onCenterIphoneOrSearchArea: () -> Unit,
     onOverviewPhilippines: () -> Unit,
     onToggleMapStyle: () -> Unit,
     onMapZoomChanged: (Double) -> Unit,
@@ -117,11 +133,15 @@ fun EuniceFindDeviceApp(
     }
 
     val openExternalMaps: () -> Unit = {
+        val targetLat = uiState.telemetry.verifiedLocation?.latitude ?: uiState.searchArea.latitude
+        val targetLon = uiState.telemetry.verifiedLocation?.longitude ?: uiState.searchArea.longitude
+        val targetLabel = uiState.telemetry.verifiedLocation?.addressLabel ?: uiState.searchArea.requestedAddress
+
         val launched = ExternalLauncher.openSearchAreaInExternalMaps(
             context = context,
-            latitude = uiState.searchArea.latitude,
-            longitude = uiState.searchArea.longitude,
-            label = uiState.searchArea.requestedAddress
+            latitude = targetLat,
+            longitude = targetLon,
+            label = targetLabel
         )
         if (!launched) {
             scope.launch {
@@ -134,6 +154,40 @@ fun EuniceFindDeviceApp(
         SecurityInfoDialog(
             onDismiss = { onSetSecuritySheetVisible(false) },
             onOpenOfficialFindMy = openFindMy
+        )
+    }
+
+    if (uiState.showImportIphoneDialog) {
+        ImportAuthorizedIphoneDialog(
+            errorText = uiState.importIphoneError,
+            onDismiss = onDismissImportIphoneDialog,
+            onSave = onSaveAuthorizedIphoneLocation
+        )
+    }
+
+    if (uiState.showOwnerAuthDialog) {
+        OwnerAuthDialog(
+            hasOwnerPasscode = uiState.hasOwnerPasscode,
+            errorText = uiState.ownerAuthError,
+            onDismiss = onDismissOwnerAuthDialog,
+            onSetupPasscode = onSetupOwnerPasscode,
+            onUnlockOwner = onUnlockOwnerMode
+        )
+    }
+
+    if (uiState.showEditProfileDialog) {
+        EditOwnerProfileDialog(
+            currentProfile = uiState.ownerProfile,
+            errorText = uiState.profileDialogError,
+            onDismiss = onDismissEditProfileDialog,
+            onSave = onSaveOwnerProfile
+        )
+    }
+
+    if (uiState.showDeleteProfileConfirmDialog) {
+        DeleteProfileConfirmDialog(
+            onDismiss = onDismissDeleteProfileDialog,
+            onConfirmDelete = onConfirmDeleteProfile
         )
     }
 
@@ -177,7 +231,7 @@ fun EuniceFindDeviceApp(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = stringResource(R.string.app_name),
+                                    text = stringResource(R.string.dashboard_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = TextPrimary,
                                     maxLines = 1,
@@ -295,7 +349,6 @@ fun EuniceFindDeviceApp(
                 ) {
                     val scrollState = rememberScrollState()
                     if (isWideScreen && uiState.selectedDestination == AppDestination.TRACKER) {
-                        // Two-pane layout for medium/expanded screens
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -318,7 +371,7 @@ fun EuniceFindDeviceApp(
                                     mapCommand = uiState.mapCommand,
                                     onZoomIn = onZoomIn,
                                     onZoomOut = onZoomOut,
-                                    onCenterSearchArea = onCenterSearchArea,
+                                    onCenterIphoneOrSearchArea = onCenterIphoneOrSearchArea,
                                     onOverviewPhilippines = onOverviewPhilippines,
                                     onToggleMapStyle = onToggleMapStyle,
                                     onMapZoomChanged = onMapZoomChanged,
@@ -333,7 +386,12 @@ fun EuniceFindDeviceApp(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                DeviceSummaryCard(telemetry = uiState.telemetry)
+                                DeviceSummaryCard(
+                                    telemetry = uiState.telemetry,
+                                    onImportIphoneLocation = onOpenImportIphoneDialog,
+                                    onClearIphoneLocation = onClearAuthorizedIphoneLocation,
+                                    onOpenOfficialFindMy = openFindMy
+                                )
                                 AppleFindMyConnectionCard(
                                     telemetry = uiState.telemetry,
                                     onOpenOfficialFindMy = openFindMy
@@ -351,7 +409,12 @@ fun EuniceFindDeviceApp(
                         ) {
                             when (uiState.selectedDestination) {
                                 AppDestination.TRACKER -> {
-                                    DeviceSummaryCard(telemetry = uiState.telemetry)
+                                    DeviceSummaryCard(
+                                        telemetry = uiState.telemetry,
+                                        onImportIphoneLocation = onOpenImportIphoneDialog,
+                                        onClearIphoneLocation = onClearAuthorizedIphoneLocation,
+                                        onOpenOfficialFindMy = openFindMy
+                                    )
                                     PhilippinesMapCard(
                                         searchArea = uiState.searchArea,
                                         telemetry = uiState.telemetry,
@@ -362,7 +425,7 @@ fun EuniceFindDeviceApp(
                                         mapCommand = uiState.mapCommand,
                                         onZoomIn = onZoomIn,
                                         onZoomOut = onZoomOut,
-                                        onCenterSearchArea = onCenterSearchArea,
+                                        onCenterIphoneOrSearchArea = onCenterIphoneOrSearchArea,
                                         onOverviewPhilippines = onOverviewPhilippines,
                                         onToggleMapStyle = onToggleMapStyle,
                                         onMapZoomChanged = onMapZoomChanged,
@@ -376,24 +439,26 @@ fun EuniceFindDeviceApp(
                                 }
 
                                 AppDestination.DEVICE_INFO -> {
-                                    DeviceSummaryCard(telemetry = uiState.telemetry)
+                                    DeviceSummaryCard(
+                                        telemetry = uiState.telemetry,
+                                        onImportIphoneLocation = onOpenImportIphoneDialog,
+                                        onClearIphoneLocation = onClearAuthorizedIphoneLocation,
+                                        onOpenOfficialFindMy = openFindMy
+                                    )
                                     DeviceSpecificationsCard(telemetry = uiState.telemetry)
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = NavySurface,
-                                        border = BorderStroke(1.dp, NavyBorder),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "Note: Battery percentage, online status, and live storage telemetry are displayed only when received from an authorized Apple Find My verification source.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextMuted,
-                                            modifier = Modifier.padding(14.dp)
-                                        )
-                                    }
                                 }
 
                                 AppDestination.FIND_MY_CONNECT -> {
+                                    PersonalProfileCard(
+                                        profile = uiState.ownerProfile,
+                                        accessRole = uiState.profileAccessRole,
+                                        hasOwnerPasscode = uiState.hasOwnerPasscode,
+                                        statusMessage = uiState.profileStatusMessage,
+                                        onUnlockOwnerClick = onOpenOwnerAuthDialog,
+                                        onLockViewerClick = onLockToViewerMode,
+                                        onAddOrEditProfile = onOpenEditProfileDialog,
+                                        onDeleteProfile = onRequestDeleteProfile
+                                    )
                                     AppleFindMyConnectionCard(
                                         telemetry = uiState.telemetry,
                                         onOpenOfficialFindMy = openFindMy
@@ -420,19 +485,19 @@ private data class NavItemSpec(
 private val DestinationNavItems = listOf(
     NavItemSpec(
         destination = AppDestination.TRACKER,
-        label = "Tracker",
+        label = "Dashboard",
         selectedIcon = Icons.Filled.Explore,
         unselectedIcon = Icons.Outlined.Explore
     ),
     NavItemSpec(
         destination = AppDestination.DEVICE_INFO,
-        label = "Device Info",
+        label = "My iPhone",
         selectedIcon = Icons.Filled.PhoneIphone,
         unselectedIcon = Icons.Outlined.PhoneIphone
     ),
     NavItemSpec(
         destination = AppDestination.FIND_MY_CONNECT,
-        label = "Find My",
+        label = "PRIVACY",
         selectedIcon = Icons.Filled.Shield,
         unselectedIcon = Icons.Outlined.Shield
     )

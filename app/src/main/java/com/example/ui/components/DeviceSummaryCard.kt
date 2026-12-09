@@ -18,19 +18,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,29 +68,34 @@ import com.example.ui.theme.NavySurfaceElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import java.util.Locale
 
 @Composable
 fun DeviceSummaryCard(
     telemetry: DeviceTelemetry,
+    onImportIphoneLocation: () -> Unit = {},
+    onClearIphoneLocation: () -> Unit = {},
+    onOpenOfficialFindMy: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val statusColor = when (telemetry.connectionStatus) {
-        DeviceConnectionStatus.VERIFIED_ONLINE -> EmeraldBright
-        DeviceConnectionStatus.CHECKING -> CyanAccent
-        DeviceConnectionStatus.VERIFIED_OFFLINE,
-        DeviceConnectionStatus.UNAVAILABLE -> AmberStatus
+    val verifiedLoc = telemetry.verifiedLocation
+    val statusColor = when {
+        verifiedLoc != null && verifiedLoc.isLive -> EmeraldBright
+        verifiedLoc != null -> EmeraldPrimary
+        telemetry.connectionStatus == DeviceConnectionStatus.CHECKING -> CyanAccent
+        else -> AmberStatus
     }
 
-    val statusText = when (telemetry.connectionStatus) {
-        DeviceConnectionStatus.UNAVAILABLE -> "Unavailable"
-        DeviceConnectionStatus.CHECKING -> "Checking…"
-        DeviceConnectionStatus.VERIFIED_ONLINE -> "Online"
-        DeviceConnectionStatus.VERIFIED_OFFLINE -> "Offline"
+    val statusText = when {
+        verifiedLoc != null && verifiedLoc.isLive -> "LIVE VERIFIED"
+        verifiedLoc != null -> "LAST KNOWN (AUTHORIZED)"
+        telemetry.connectionStatus == DeviceConnectionStatus.CHECKING -> "CHECKING…"
+        else -> "UNAVAILABLE"
     }
 
     val batteryDisplay = telemetry.verifiedBatteryPercent?.let { "$it%" } ?: "Unavailable"
     val storageDisplay = telemetry.verifiedStorageCapacity ?: "${telemetry.targetStorageCapacity} (Spec)"
-    val lastUpdatedDisplay = telemetry.verifiedLocation?.updatedAtFormatted
+    val lastUpdatedDisplay = verifiedLoc?.updatedAtFormatted
         ?: telemetry.lastRefreshCheckText?.let { "Checked $it" }
         ?: "Unavailable"
 
@@ -96,7 +109,7 @@ fun DeviceSummaryCard(
             width = 1.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    EmeraldPrimary.copy(alpha = 0.55f),
+                    EmeraldPrimary.copy(alpha = 0.6f),
                     NavyBorder,
                     NavyBorder
                 )
@@ -113,15 +126,14 @@ fun DeviceSummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // iPhone 11 Pro Max studio image
                 Box(
                     modifier = Modifier
-                        .size(width = 96.dp, height = 104.dp)
+                        .size(width = 92.dp, height = 102.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(NavyDeep)
                         .border(
                             1.dp,
-                            EmeraldPrimary.copy(alpha = 0.35f),
+                            EmeraldPrimary.copy(alpha = 0.4f),
                             RoundedCornerShape(16.dp)
                         )
                 ) {
@@ -135,36 +147,18 @@ fun DeviceSummaryCard(
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = statusColor.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, statusColor.copy(alpha = 0.4f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(statusColor)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = statusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = statusColor
-                                )
-                            }
-                        }
+                        Text(
+                            text = "MY IPHONE • GREEN PIN",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldBright
+                        )
                     }
 
                     Text(
@@ -175,28 +169,46 @@ fun DeviceSummaryCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Text(
-                        text = "Apple Find My Target • ${telemetry.targetStorageCapacity}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = statusColor.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor
+                            )
+                        }
+                    }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Outlined.VerifiedUser,
                             contentDescription = null,
-                            tint = if (telemetry.verifiedLocation != null) EmeraldBright else TextMuted,
+                            tint = if (verifiedLoc != null) EmeraldBright else TextMuted,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (telemetry.verifiedLocation != null) {
-                                "Authorized Find My Telemetry"
+                            text = if (verifiedLoc != null) {
+                                verifiedLoc.addressLabel
                             } else {
-                                "Awaiting Official Find My Verification"
+                                "No verified coordinates yet"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (telemetry.verifiedLocation != null) EmeraldBright else TextMuted,
+                            color = if (verifiedLoc != null) TextSecondary else TextMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -206,7 +218,30 @@ fun DeviceSummaryCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 2x2 Metric Grid: Battery, Storage, Connection, Last Update
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MetricTile(
+                    icon = Icons.Outlined.LocationOn,
+                    label = "iPhone Coordinates",
+                    value = verifiedLoc?.let {
+                        String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude)
+                    } ?: "Unavailable",
+                    accentColor = if (verifiedLoc != null) EmeraldBright else AmberStatus,
+                    modifier = Modifier.weight(1.25f)
+                )
+                MetricTile(
+                    icon = Icons.Outlined.SdStorage,
+                    label = "Storage",
+                    value = storageDisplay,
+                    accentColor = TextPrimary,
+                    modifier = Modifier.weight(0.75f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -224,41 +259,85 @@ fun DeviceSummaryCard(
                     } else {
                         AmberStatus
                     },
-                    modifier = Modifier.weight(1f)
-                )
-                MetricTile(
-                    icon = Icons.Outlined.SdStorage,
-                    label = "Storage Capacity",
-                    value = storageDisplay,
-                    accentColor = if (telemetry.verifiedStorageCapacity != null) {
-                        EmeraldBright
-                    } else {
-                        TextPrimary
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MetricTile(
-                    icon = Icons.Outlined.CloudOff,
-                    label = "Connection Status",
-                    value = statusText,
-                    accentColor = statusColor,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.8f)
                 )
                 MetricTile(
                     icon = Icons.Outlined.Update,
-                    label = "Last Updated",
+                    label = if (verifiedLoc != null) "Last Known Update" else "Last Updated",
                     value = lastUpdatedDisplay,
                     accentColor = TextSecondary,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.2f)
                 )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onImportIphoneLocation,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("import_iphone_location_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = EmeraldPrimary,
+                        contentColor = NavyDeep
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AddLocationAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.import_iphone_location_cta),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenOfficialFindMy,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("device_card_find_my_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NavyBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldBright)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = stringResource(R.string.open_find_my_cta),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Find My",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                if (verifiedLoc != null) {
+                    IconButton(
+                        onClick = onClearIphoneLocation,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("clear_iphone_location_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Clear saved iPhone location",
+                            tint = TextMuted
+                        )
+                    }
+                }
             }
         }
     }
@@ -369,13 +448,10 @@ fun DeviceSpecificationsCard(
                     ?: "${telemetry.targetStorageCapacity} (Target profile • Unverified)"
             )
             SpecRow(
-                "Online / Offline Status",
-                when (telemetry.connectionStatus) {
-                    DeviceConnectionStatus.VERIFIED_ONLINE -> "Online (Verified)"
-                    DeviceConnectionStatus.VERIFIED_OFFLINE -> "Offline (Verified)"
-                    DeviceConnectionStatus.CHECKING -> "Checking reachability…"
-                    DeviceConnectionStatus.UNAVAILABLE -> "Unavailable"
-                }
+                "Last Verified Authorized Location",
+                telemetry.verifiedLocation?.let {
+                    "${String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude)} • ${it.addressLabel}"
+                } ?: "Unavailable"
             )
             SpecRow(
                 "Last Location Update",

@@ -1,8 +1,12 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,14 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.LocationSearching
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.GpsOff
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -108,7 +112,7 @@ fun PhilippinesMapCard(
     mapCommand: MapNavigationCommand?,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
-    onCenterSearchArea: () -> Unit,
+    onCenterIphoneOrSearchArea: () -> Unit,
     onOverviewPhilippines: () -> Unit,
     onToggleMapStyle: () -> Unit,
     onMapZoomChanged: (Double) -> Unit,
@@ -118,6 +122,11 @@ fun PhilippinesMapCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val greenMarkerColor = android.graphics.Color.rgb(16, 185, 129)
+
+    val greenPinDrawable = remember(context) {
+        createIphonePinDrawable(context, greenMarkerColor, "iP")
+    }
 
     val mapView = remember {
         Configuration.getInstance().apply {
@@ -202,24 +211,26 @@ fun PhilippinesMapCard(
     LaunchedEffect(searchArea, telemetry.verifiedLocation) {
         mapView.overlays.clear()
 
-        // Search area reference circle (never represents a live iPhone GPS marker)
-        val areaPoint = GeoPoint(searchArea.latitude, searchArea.longitude)
-        val searchCircle = Polygon(mapView).apply {
-            points = Polygon.pointsAsCircle(areaPoint, 650.0)
-            fillPaint.apply {
-                color = android.graphics.Color.argb(38, 245, 158, 11)
-                style = Paint.Style.FILL
+        // Search area reference ring shown only when no verified iPhone pin exists
+        if (telemetry.verifiedLocation == null) {
+            val areaPoint = GeoPoint(searchArea.latitude, searchArea.longitude)
+            val searchCircle = Polygon(mapView).apply {
+                points = Polygon.pointsAsCircle(areaPoint, 650.0)
+                fillPaint.apply {
+                    color = android.graphics.Color.argb(34, 245, 158, 11)
+                    style = Paint.Style.FILL
+                }
+                outlinePaint.apply {
+                    color = android.graphics.Color.argb(200, 245, 158, 11)
+                    strokeWidth = 3f
+                }
+                title = "Requested Search Area"
+                snippet = searchArea.requestedAddress
             }
-            outlinePaint.apply {
-                color = android.graphics.Color.argb(215, 245, 158, 11)
-                strokeWidth = 3.5f
-            }
-            title = "Requested Search Area"
-            snippet = searchArea.requestedAddress
+            mapView.overlays.add(searchCircle)
         }
-        mapView.overlays.add(searchCircle)
 
-        // Only render the iPhone marker when actual authorized coordinates are verified
+        // iPhone 11 Pro Max marker (only when verified authorized coordinates are available)
         telemetry.verifiedLocation?.let { verified ->
             val verifiedPoint = GeoPoint(verified.latitude, verified.longitude)
             val accuracyRadius = (verified.accuracyMeters ?: 25f).toDouble()
@@ -232,6 +243,7 @@ fun PhilippinesMapCard(
             val deviceMarker = Marker(mapView).apply {
                 position = verifiedPoint
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                icon = greenPinDrawable
                 title = telemetry.deviceName
                 snippet = "${verified.addressLabel} • ${verified.updatedAtFormatted}"
             }
@@ -278,14 +290,16 @@ fun PhilippinesMapCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "Philippines Locator Map",
+                            text = "iPhone 11 Pro Max Map",
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
                         Text(
-                            text = "OpenStreetMap • Zoom ${String.format(Locale.US, "%.1f", currentZoom)}x",
+                            text = "Philippines • OpenStreetMap • ${String.format(Locale.US, "%.1f", currentZoom)}x",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextMuted
+                            color = TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -307,7 +321,7 @@ fun PhilippinesMapCard(
                     )
                 ) {
                     Text(
-                        text = if (telemetry.verifiedLocation != null) "LIVE PIN" else "NO LIVE PIN",
+                        text = if (telemetry.verifiedLocation != null) "IPHONE PIN" else "NO PIN",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (telemetry.verifiedLocation != null) EmeraldBright else AmberStatus,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -319,7 +333,7 @@ fun PhilippinesMapCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp)
+                    .height(310.dp)
                     .padding(horizontal = 12.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .border(1.dp, NavyBorder, RoundedCornerShape(18.dp))
@@ -329,13 +343,13 @@ fun PhilippinesMapCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Top-left Search Area Pill
+                // Top-left iPhone Marker / Search Area Pill
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = NavyDeep.copy(alpha = 0.88f),
+                    color = NavyDeep.copy(alpha = 0.90f),
                     border = BorderStroke(1.dp, NavyBorder)
                 ) {
                     Row(
@@ -346,14 +360,16 @@ fun PhilippinesMapCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(AmberStatus)
+                                .background(
+                                    if (telemetry.verifiedLocation != null) EmeraldBright else AmberStatus
+                                )
                         )
                         Spacer(modifier = Modifier.width(7.dp))
                         Text(
-                            text = if (isResolvingSearchArea) {
-                                "Locating Tacurong City…"
-                            } else {
-                                "Tacurong City Search Area"
+                            text = when {
+                                telemetry.verifiedLocation != null -> "iPhone 11 Pro Max (Last Verified)"
+                                isResolvingSearchArea -> "Locating Tacurong City…"
+                                else -> "Tacurong City Search Area"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = TextPrimary,
@@ -383,11 +399,11 @@ fun PhilippinesMapCard(
                         onClick = onZoomOut
                     )
                     MapControlIconButton(
-                        icon = Icons.Filled.MyLocation,
+                        icon = Icons.Filled.CenterFocusStrong,
                         contentDescription = stringResource(R.string.cd_center_search_area),
                         testTag = "map_center_search_button",
                         tint = EmeraldBright,
-                        onClick = onCenterSearchArea
+                        onClick = onCenterIphoneOrSearchArea
                     )
                     MapControlIconButton(
                         icon = Icons.Filled.Public,
@@ -413,16 +429,14 @@ fun PhilippinesMapCard(
                         .align(Alignment.BottomStart)
                         .padding(10.dp),
                     shape = RoundedCornerShape(10.dp),
-                    color = NavyDeep.copy(alpha = 0.88f),
+                    color = NavyDeep.copy(alpha = 0.90f),
                     border = BorderStroke(1.dp, NavyBorder)
                 ) {
+                    val activeLat = telemetry.verifiedLocation?.latitude ?: searchArea.latitude
+                    val activeLon = telemetry.verifiedLocation?.longitude ?: searchArea.longitude
+                    val prefix = if (telemetry.verifiedLocation != null) "VERIFIED" else "REF"
                     Text(
-                        text = String.format(
-                            Locale.US,
-                            "REF %.4f°N, %.4f°E",
-                            searchArea.latitude,
-                            searchArea.longitude
-                        ),
+                        text = String.format(Locale.US, "%s %.4f°N, %.4f°E", prefix, activeLat, activeLon),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -432,7 +446,7 @@ fun PhilippinesMapCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Requested Search Area Banner (explicitly distinguished from verified live GPS)
+            // Search Area Banner when unverified
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -449,34 +463,42 @@ fun PhilippinesMapCard(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Filled.LocationSearching,
+                                imageVector = Icons.Outlined.Place,
                                 contentDescription = null,
-                                tint = AmberStatus,
+                                tint = if (telemetry.verifiedLocation != null) EmeraldBright else AmberStatus,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.search_area_title),
+                                text = if (telemetry.verifiedLocation != null) {
+                                    "Location Address"
+                                } else {
+                                    stringResource(R.string.search_area_title)
+                                },
                                 style = MaterialTheme.typography.titleSmall,
-                                color = AmberStatus
+                                color = if (telemetry.verifiedLocation != null) EmeraldBright else AmberStatus
                             )
                         }
                         Text(
-                            text = "REFERENCE ONLY",
+                            text = if (telemetry.verifiedLocation != null) "AUTHORIZED" else "REFERENCE ONLY",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextMuted
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = searchArea.requestedAddress,
+                        text = telemetry.verifiedLocation?.addressLabel ?: searchArea.requestedAddress,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = TextPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${searchArea.sourceLabel} • ${stringResource(R.string.search_area_disclaimer)}",
+                        text = if (telemetry.verifiedLocation != null) {
+                            "Last verified iPhone 11 Pro Max location • ${telemetry.verifiedLocation.updatedAtFormatted}"
+                        } else {
+                            "${searchArea.sourceLabel} • ${stringResource(R.string.search_area_disclaimer)}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -485,7 +507,7 @@ fun PhilippinesMapCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Verified Telemetry Indicators: Last Known Location, Accuracy, Timestamp
+            // iPhone-only Telemetry Indicators
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -493,24 +515,16 @@ fun PhilippinesMapCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TelemetryInfoRow(
-                    icon = Icons.Outlined.GpsOff,
-                    label = "Last Known Location",
-                    value = telemetry.verifiedLocation?.let {
-                        "${it.addressLabel} (${String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude)})"
-                    } ?: "Unavailable (No authorized Find My coordinates)"
-                )
-                HorizontalDivider(color = NavyBorder.copy(alpha = 0.55f))
-                TelemetryInfoRow(
                     icon = Icons.Filled.LocationSearching,
-                    label = "Location Accuracy",
-                    value = telemetry.verifiedLocation?.accuracyMeters?.let {
-                        "±${it.toInt()} meters (Verified)"
-                    } ?: "Unavailable"
+                    label = "Last Verified iPhone Location",
+                    value = telemetry.verifiedLocation?.let {
+                        "${String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude)} • ${it.addressLabel}"
+                    } ?: "Unavailable (No verified iPhone coordinates)"
                 )
                 HorizontalDivider(color = NavyBorder.copy(alpha = 0.55f))
                 TelemetryInfoRow(
                     icon = Icons.Outlined.Schedule,
-                    label = "Last Location Update",
+                    label = "Last Updated Timestamp",
                     value = telemetry.verifiedLocation?.updatedAtFormatted
                         ?: telemetry.lastRefreshCheckText?.let { "Unverified • Last check $it" }
                         ?: "Unavailable (Not yet verified)"
@@ -586,7 +600,7 @@ fun PhilippinesMapCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Navigate Area",
+                        text = "Open Maps",
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -674,4 +688,55 @@ private fun TelemetryInfoRow(
             )
         }
     }
+}
+
+private fun createIphonePinDrawable(
+    context: Context,
+    fillColor: Int,
+    badgeText: String
+): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val widthPx = (36 * density).toInt().coerceAtLeast(72)
+    val heightPx = (44 * density).toInt().coerceAtLeast(88)
+    val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val centerX = widthPx / 2f
+    val circleRadius = widthPx * 0.38f
+    val circleCenterY = circleRadius + 4f
+
+    val pointerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColor
+        style = Paint.Style.FILL
+    }
+    val pointerPath = android.graphics.Path().apply {
+        moveTo(centerX - circleRadius * 0.55f, circleCenterY + circleRadius * 0.55f)
+        lineTo(centerX + circleRadius * 0.55f, circleCenterY + circleRadius * 0.55f)
+        lineTo(centerX, heightPx - 2f)
+        close()
+    }
+    canvas.drawPath(pointerPath, pointerPaint)
+
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+    }
+    canvas.drawCircle(centerX, circleCenterY, circleRadius + 3f, borderPaint)
+
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColor
+        style = Paint.Style.FILL
+    }
+    canvas.drawCircle(centerX, circleCenterY, circleRadius - 1f, fillPaint)
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = circleRadius * 0.78f
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    val textY = circleCenterY - (textPaint.descent() + textPaint.ascent()) / 2f
+    canvas.drawText(badgeText, centerX, textY, textPaint)
+
+    return BitmapDrawable(context.resources, bitmap)
 }

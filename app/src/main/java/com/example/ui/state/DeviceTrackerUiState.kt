@@ -2,6 +2,8 @@ package com.example.ui.state
 
 import com.example.data.model.DeviceTelemetry
 import com.example.data.model.MapStyleMode
+import com.example.data.model.OwnerPrivacyProfile
+import com.example.data.model.ProfileAccessRole
 import com.example.data.model.SearchAreaReference
 import com.example.data.repository.DefaultDeviceLocatorRepository
 
@@ -30,6 +32,15 @@ sealed interface MapNavigationCommand {
 data class DeviceTrackerUiState(
     val selectedDestination: AppDestination = AppDestination.TRACKER,
     val telemetry: DeviceTelemetry = DeviceTelemetry(),
+    val ownerProfile: OwnerPrivacyProfile = OwnerPrivacyProfile(),
+    val profileAccessRole: ProfileAccessRole = ProfileAccessRole.AUTHORIZED_VIEWER,
+    val hasOwnerPasscode: Boolean = false,
+    val showOwnerAuthDialog: Boolean = false,
+    val ownerAuthError: String? = null,
+    val showEditProfileDialog: Boolean = false,
+    val profileDialogError: String? = null,
+    val showDeleteProfileConfirmDialog: Boolean = false,
+    val profileStatusMessage: String? = null,
     val searchArea: SearchAreaReference = SearchAreaReference(
         requestedAddress = DefaultDeviceLocatorRepository.REQUESTED_SEARCH_ADDRESS,
         resolvedDisplayName = "Tacurong City, Sultan Kudarat, Philippines",
@@ -43,5 +54,7 @@ data class DeviceTrackerUiState(
     val isRefreshing: Boolean = false,
     val isResolvingSearchArea: Boolean = true,
     val mapCommand: MapNavigationCommand? = null,
-    val showSecuritySheet: Boolean = false
+    val showSecuritySheet: Boolean = false,
+    val showImportIphoneDialog: Boolean = false,
+    val importIphoneError: String? = null
 )

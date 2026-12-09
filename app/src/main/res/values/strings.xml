@@ -1,24 +1,28 @@
 <resources>
     <string name="app_name">EUNICE FIND DEVICE</string>
-    <string name="app_subtitle">Secure Device Locator</string>
-    <string name="nav_tracker">Tracker</string>
-    <string name="nav_device">Device Info</string>
-    <string name="nav_connect">Find My</string>
+    <string name="dashboard_title">EUNICE IPHONE</string>
+    <string name="app_subtitle">iPhone 11 Pro Max Locator</string>
+    <string name="nav_tracker">Dashboard</string>
+    <string name="nav_device">My iPhone</string>
+    <string name="nav_privacy">PRIVACY</string>
     <string name="device_model_name">iPhone 11 Pro Max</string>
     <string name="device_storage_spec">256 GB</string>
     <string name="status_unavailable">Unavailable</string>
     <string name="status_unverified">Unverified</string>
-    <string name="status_refreshing">Checking Find My…</string>
+    <string name="status_refreshing">Checking…</string>
     <string name="refresh_location_cta">REFRESH LOCATION</string>
     <string name="open_find_my_cta">Open Official Apple Find My</string>
+    <string name="import_iphone_location_cta">Set Authorized Location</string>
     <string name="search_area_title">Requested Search Area</string>
     <string name="search_area_address">NEW LAGAO ETTER BAKED BLOCK 2, Tacurong City, Sultan Kudarat, Philippines</string>
     <string name="search_area_disclaimer">Reference area only — not a verified live device location</string>
     <string name="cd_iphone_image">iPhone 11 Pro Max device render</string>
     <string name="cd_zoom_in">Zoom in map</string>
     <string name="cd_zoom_out">Zoom out map</string>
-    <string name="cd_center_search_area">Center map on Tacurong City search area</string>
+    <string name="cd_center_search_area">Center on iPhone or Tacurong City search area</string>
     <string name="cd_overview_philippines">Zoom out to Philippines overview</string>
     <string name="cd_toggle_map_style">Toggle dark and standard map style</string>
     <string name="cd_security_badge">Security and privacy guarantees</string>
+    <string name="profile_header_title">Authorized Owner Profile</string>
+    <string name="profile_header_subtitle">Single Profile • View-Only for Authorized Users</string>
 </resources>

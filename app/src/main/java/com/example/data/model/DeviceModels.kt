@@ -12,12 +12,49 @@ enum class MapStyleMode {
     STANDARD_OSM
 }
 
+enum class ProfileAccessRole {
+    OWNER,
+    AUTHORIZED_VIEWER
+}
+
+data class OwnerPrivacyProfile(
+    val name: String = "",
+    val lastName: String = "",
+    val address: String = "",
+    val contactNumber: String = "",
+    val facebook: String = "",
+    val region: String = "",
+    val country: String = "",
+    val timezone: String = "",
+    val gender: String = "",
+    val updatedAtFormatted: String = ""
+) {
+    val hasAnyData: Boolean
+        get() = name.isNotBlank() ||
+            lastName.isNotBlank() ||
+            address.isNotBlank() ||
+            contactNumber.isNotBlank() ||
+            facebook.isNotBlank() ||
+            region.isNotBlank() ||
+            country.isNotBlank() ||
+            timezone.isNotBlank() ||
+            gender.isNotBlank()
+
+    val hasRequiredFields: Boolean
+        get() = name.isNotBlank() &&
+            lastName.isNotBlank() &&
+            address.isNotBlank() &&
+            contactNumber.isNotBlank()
+}
+
 data class VerifiedLocation(
     val latitude: Double,
     val longitude: Double,
     val accuracyMeters: Float?,
     val addressLabel: String,
-    val updatedAtFormatted: String
+    val updatedAtFormatted: String,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val isLive: Boolean = false
 )
 
 data class SearchAreaReference(
@@ -40,7 +77,7 @@ data class DeviceTelemetry(
     val lastLocationUpdateText: String? = null,
     val lastRefreshCheckText: String? = null,
     val icloudPortalReachable: Boolean? = null,
-    val statusExplanation: String = "Awaiting authorized Apple Find My verification. Live coordinates, battery percentage, and online status are shown only when verified."
+    val statusExplanation: String = "Awaiting authorized Apple Find My verification or shared iPhone location. Live coordinates are never invented."
 )
 
 data class RefreshAttemptResult(
