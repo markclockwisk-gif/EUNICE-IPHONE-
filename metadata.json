@@ -1,0 +1,6 @@
+{
+  "name": "EUNICE FIND DEVICE",
+  "description": "Authorized device tracking interface for iPhone 11 Pro Max with real Philippines OpenStreetMap navigation and official Apple Find My handoff.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
